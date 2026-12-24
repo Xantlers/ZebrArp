@@ -20,6 +20,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./build-mac.sh check
       - run: ./package-mac.sh "$VERSION"
-      - run: gh release create "$VERSION" ZebrArp-mac.zip --target "$GITHUB_SHA" --prerelease --title "ZebrArp ${VERSION#v}" --notes-file INSTALL.md
+      - run: gh release create "$VERSION" ZebrArp-mac.zip --target "$GITHUB_SHA" --title "ZebrArp ${VERSION#v}" --notes-file INSTALL.md
         env:
           GH_TOKEN: ${{ github.token }}
