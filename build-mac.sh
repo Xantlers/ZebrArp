@@ -28,6 +28,7 @@ for kind in vst3:VST3 component:Components; do
   [ -d "$from" ] || { echo "Not built: $from"; exit 1; }
   [ -f "$from/Contents/Resources/web/index.html" ] || { echo "The page is missing from $from"; exit 1; }
   mkdir -p "$to"; rm -rf "$to/ZebrArp.${kind%%:*}"; cp -R "$from" "$to/"
+  xattr -cr "$to/ZebrArp.${kind%%:*}" # Finder can tag files in Documents, and codesign refuses those.
   codesign --force --deep --sign - "$to/ZebrArp.${kind%%:*}"; codesign --verify --deep --strict "$to/ZebrArp.${kind%%:*}"
   echo "Installed $to/ZebrArp.${kind%%:*}"
 done

@@ -1,17 +1,25 @@
-# Builds the Mac download and puts it on the Releases page. It runs when a version tag, such as v0.1.0-alpha, is pushed.
+# Builds the Mac download and puts it on the Releases page. It runs when a version tag, such as v0.1.0-alpha, is pushed,
+# or from the Actions tab, where you type the version and it makes the tag.
 name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as v0.1.0-alpha
+        required: true
 permissions:
   contents: write
 jobs:
   mac:
     runs-on: macos-15
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - run: ./build-mac.sh check
-      - run: ./package-mac.sh "$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" ZebrArp-mac.zip --prerelease --title "ZebrArp ${GITHUB_REF_NAME#v}" --notes-file INSTALL.md
+      - run: ./package-mac.sh "$VERSION"
+      - run: gh release create "$VERSION" ZebrArp-mac.zip --target "$GITHUB_SHA" --prerelease --title "ZebrArp ${VERSION#v}" --notes-file INSTALL.md
         env:
           GH_TOKEN: ${{ github.token }}
