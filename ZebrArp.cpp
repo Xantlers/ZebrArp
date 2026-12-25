@@ -1,5 +1,6 @@
 #include "ZebrArp.h"
 #include "IPlug_include_in_plug_src.h"
+#include "IPlugPaths.h"
 
 using namespace iplug;
 using namespace zebra;

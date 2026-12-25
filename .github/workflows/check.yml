@@ -14,6 +14,16 @@ jobs:
       - run: powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force" || true
       - run: ./build-windows.sh check
       - run: ./package-windows.sh check
+      # The same again on a small laptop's screen, and on one that shows everything at 150%.
+      - name: Small screen
+        run: |
+          powershell -Command "Set-DisplayResolution -Width 1366 -Height 768 -Force" || true
+          mkdir -p build/shots/small; "$(find build/tests -name window.exe | head -1)" build/windows/out/ZebrArp.vst3 build/shots/small
+      - name: Large scale
+        run: |
+          powershell -Command "Set-DisplayResolution -Width 2560 -Height 1440 -Force" || true
+          powershell -Command "Add-Type -Namespace W -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'; [W.U]::SystemParametersInfo(0x9F, 2, [IntPtr]::Zero, 1)"
+          mkdir -p build/shots/scale; "$(find build/tests -name window.exe | head -1)" build/windows/out/ZebrArp.vst3 build/shots/scale
       - uses: actions/upload-artifact@v4
         if: always()
         with:
