@@ -31,7 +31,7 @@ if [ "${1:-}" = check ]; then
     mv "$WORK/vst3sdk.part" "$WORK/vst3sdk"
   fi
   cmake -S tests/windows -B "$WORK/tests" -G "Visual Studio 17 2022" -A x64 "-DVST3_SDK=$(pwd -W)/$WORK/vst3sdk" >/dev/null
-  cmake --build "$WORK/tests" --config Release --target validator window --parallel >/dev/null
+  cmake --build "$WORK/tests" --config Release --target validator window --parallel > "$WORK/tests.txt" || { grep -a "error" "$WORK/tests.txt"; exit 1; }
   "$(find "$WORK/tests" -name validator.exe | head -1)" "$PLUG" > "$WORK/validator.txt" || { tail -40 "$WORK/validator.txt"; exit 1; }
   tail -3 "$WORK/validator.txt"
   mkdir -p "$WORK/shots"; "$(find "$WORK/tests" -name window.exe | head -1)" "$PLUG" "$WORK/shots"
