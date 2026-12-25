@@ -106,7 +106,7 @@ int main(int, char** argv)
   HostApplication host; PluginContextFactory::instance().setPluginContext(&host);
   std::unique_ptr<PlugProvider> plug; IEditController* controller = nullptr; Handler handler; Frame frame;
   const auto make = [&] {
-    for (auto& info : module->getFactory().classInfos()) if (info.category() == kVstAudioEffectClass) { plug = std::make_unique<PlugProvider>(module->getFactory(), info, false); break; }
+    for (auto& info : module->getFactory().classInfos()) if (info.category() == kVstAudioEffectClass) { plug = std::make_unique<PlugProvider>(module->getFactory(), info, true); break; }
     plug->initialize(); controller = plug->getControllerPtr(); controller->setComponentHandler(&handler);
     auto part = plug->getComponentPtr(); sound = FUnknownPtr<IAudioProcessor>(part);
     ProcessSetup setup = {kRealtime, kSample32, 512, 48000}; sound->setupProcessing(setup); part->activateBus(kAudio, kOutput, 0, true); part->activateBus(kEvent, kInput, 0, true); part->setActive(true); sound->setProcessing(true);
