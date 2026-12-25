@@ -1,4 +1,4 @@
-ZebrArp is an alpha version. It is for Macs with macOS 11 or later, on Apple or Intel chips. There is no Windows version yet.
+ZebrArp is an alpha version. It is for Macs with macOS 11 or later, on Apple or Intel chips. The Windows version is a separate download.
 
 1. Download and open ZebrArp-mac.zip.
 2. In Finder, choose Go, then Go to Folder, and enter ~/Library/Audio/Plug-Ins

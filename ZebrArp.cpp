@@ -75,13 +75,55 @@ ZebrArp::ZebrArp(const InstanceInfo& info)
   // The list of all the parameters that iPlug2 sends to the page is longer than it allows for by default.
   SetMaxJSStringLength(65536);
   mEditorInitFunc = [this]() {
+#ifdef OS_WIN
+    // Some DAWs keep their own window size, whatever the plugin asked for.
+    RECT r;
+    if (GetClientRect(mWindow, &r) && r.right > 0 && r.bottom > 0) SetWebViewBounds(0, 0, float(std::min<int>(r.right, GetEditorWidth())), float(std::min<int>(r.bottom, GetEditorHeight())), float(mZoom));
+    WDL_String page; BundleResourcePath(page, gHINSTANCE); page.Append("web\\index.html");
+    LoadFile(page.Get(), nullptr);
+#else
     LoadIndexHtml(__FILE__, GetBundleID());
+#endif
     EnableScroll(false);
   };
 
   // Not every DAW calls OnReset before the first sound.
   mSynth.reset(GetSampleRate());
 }
+
+#ifdef OS_WIN
+// Windows counts a window's size in real pixels, so the panel has to grow with the screen's scale by itself.
+// On a small screen it shrinks to fit instead, the page with it.
+void ZebrArp::Fit(double scale, HMONITOR screen)
+{
+  MONITORINFO info = {sizeof info}; double shown = scale;
+  if (GetMonitorInfoW(screen, &info)) // The 90 leaves room for the DAW's title bar.
+    shown = std::max(.4, std::min({scale, double(info.rcWork.right - info.rcWork.left) / PLUG_WIDTH, (info.rcWork.bottom - info.rcWork.top - 90 * scale) / PLUG_HEIGHT}));
+  mZoom = shown / scale;
+  const auto px = [shown](int n) { return int(std::lround(n * shown)); };
+  SetSizeConstraints(px(PLUG_MIN_WIDTH), px(PLUG_MAX_WIDTH), px(PLUG_MIN_HEIGHT), px(PLUG_MAX_HEIGHT));
+  EditorResizeFromUI(px(PLUG_WIDTH), px(PLUG_HEIGHT), true);
+}
+
+// A DAW can say the scale before it opens the window, but not every DAW does.
+void ZebrArp::SetScreenScale(float scale)
+{
+  POINT mouse = {}; GetCursorPos(&mouse);
+  if (scale > 0) Fit(scale, mWindow ? MonitorFromWindow(mWindow, MONITOR_DEFAULTTONEAREST) : MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST));
+}
+
+void* ZebrArp::OpenWindow(void* pParent)
+{
+  mWindow = static_cast<HWND>(pParent);
+  Fit(GetScaleForHWND(mWindow), MonitorFromWindow(mWindow, MONITOR_DEFAULTTONEAREST));
+  OnParentWindowResize(GetEditorWidth(), GetEditorHeight());
+  return Plugin::OpenWindow(pParent);
+}
+
+void ZebrArp::CloseWindow() { Plugin::CloseWindow(); mWindow = nullptr; }
+
+void ZebrArp::OnParentWindowResize(int width, int height) { SetWebViewBounds(0, 0, float(width), float(height), float(mZoom)); }
+#endif
 
 void ZebrArp::OnReset()
 {

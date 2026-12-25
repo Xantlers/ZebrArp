@@ -1,0 +1,187 @@
+diff --git a/IPlug/Extras/WebView/IPlugWebView_win.cpp b/IPlug/Extras/WebView/IPlugWebView_win.cpp
+index cf859c733..cab8677a4 100755
+--- a/IPlug/Extras/WebView/IPlugWebView_win.cpp
++++ b/IPlug/Extras/WebView/IPlugWebView_win.cpp
+@@ -34,6 +34,8 @@
+ #include <wininet.h>
+ #include <shlobj.h>
+ #include <cassert>
++#include <memory>
++#include <vector>
+ 
+ #include <wrl.h>
+ #include <wil/com.h>
+@@ -76,8 +78,17 @@ private:
+     return r;
+   }
+ 
++  // Without the browser part of Windows there is no panel, so this says what to install.
++  void ShowMissing()
++  {
++    if (!mMissing)
++      mMissing = CreateWindowExW(0, L"STATIC",
++        L"\nThis panel needs the Microsoft Edge WebView2 Runtime.\n\nGet it free from Microsoft: developer.microsoft.com/microsoft-edge/webview2/consumer\n\nThen close this window and open it again.",
++        WS_CHILD | WS_VISIBLE | SS_CENTER, 0, 0, mWebViewBounds.right, mWebViewBounds.bottom, mParentWnd, NULL, NULL, NULL);
++  }
++
++  HWND mMissing = NULL;
+   IWebView* mIWebView;
+-  bool mOpaque;
+   HWND mParentWnd = NULL;
+   wil::com_ptr<ICoreWebView2Controller> mWebViewCtrlr;
+   wil::com_ptr<ICoreWebView2> mCoreWebView;
+@@ -91,7 +102,9 @@ private:
+   EventRegistrationToken mStateChangedToken;
+   bool mShowOnLoad = true;
+   WDL_String mWebRoot;
+-  RECT mWebViewBounds;
++  RECT mWebViewBounds = {};
++  double mZoom = 1;
++  std::shared_ptr<int> mOpen; // Gone once the window closes, so that a browser which starts too late can tell.
+ };
+ 
+ END_IPLUG_NAMESPACE
+@@ -114,7 +127,8 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+   mParentWnd = (HWND)pParent;
+ 
+   WDL_String cachePath;
+-  WebViewCachePath(cachePath);
++  AppSupportPath(cachePath, false);
++  cachePath.Append("\\ZebrArp\\WebView"); // Its own folder: sharing one only works between plug-ins with the same browser options.
+   int bufSize = UTF8ToUTF16Len(cachePath.Get());
+   std::vector<WCHAR> cachePathWide(bufSize);
+   UTF8ToUTF16(cachePathWide.data(), cachePath.Get(), IPLUG_WIN_MAX_WIDE_PATH);
+@@ -125,16 +139,32 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+   // options->put_Language(m_language.c_str());
+   options->put_IsCustomCrashReportingEnabled(FALSE);
+ 
+-  CreateCoreWebView2EnvironmentWithOptions(
++  mOpen = std::make_shared<int>();
++  std::weak_ptr<int> open = mOpen;
++
++  const HRESULT started = CreateCoreWebView2EnvironmentWithOptions(
+     nullptr, cachePathWide.data(), options.Get(),
+-    Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([&](
++    Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this, open](
+                                                                            HRESULT result,
+                                                                            ICoreWebView2Environment* env) -> HRESULT {
++      if (open.expired())
++        return S_OK;
++      if (env == nullptr)
++      {
++        ShowMissing();
++        return S_OK;
++      }
+       mWebViewEnvironment = env;
+ 
+       mWebViewEnvironment->CreateCoreWebView2Controller(
+         mParentWnd,
+-          Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([&](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
++          Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this, open](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
++            if (open.expired())
++            {
++              if (controller != nullptr)
++                controller->Close();
++              return S_OK;
++            }
+             if (controller != nullptr)
+             {
+               mWebViewCtrlr = controller;
+@@ -143,6 +173,7 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+             
+             if (mCoreWebView == nullptr)
+             {
++              ShowMissing();
+               return S_OK;
+             }
+ 
+@@ -150,13 +181,24 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+ 
+             const auto enableDevTools = mIWebView->GetEnableDevTools();
+ 
+-            ICoreWebView2Settings* Settings;
++            wil::com_ptr<ICoreWebView2Settings> Settings;
+             mCoreWebView->get_Settings(&Settings);
+             Settings->put_IsScriptEnabled(TRUE);
+             Settings->put_AreDefaultScriptDialogsEnabled(TRUE);
+             Settings->put_IsWebMessageEnabled(TRUE);
+             Settings->put_AreDefaultContextMenusEnabled(enableDevTools);
+             Settings->put_AreDevToolsEnabled(enableDevTools);
++            // It is a panel and not a browser: no zooming, reloading, printing, going back or opening dropped files.
++            Settings->put_IsStatusBarEnabled(FALSE);
++            Settings->put_IsZoomControlEnabled(FALSE);
++            if (auto more = Settings.try_query<ICoreWebView2Settings3>())
++              more->put_AreBrowserAcceleratorKeysEnabled(FALSE);
++            if (auto more = Settings.try_query<ICoreWebView2Settings5>())
++              more->put_IsPinchZoomEnabled(FALSE);
++            if (auto more = Settings.try_query<ICoreWebView2Settings6>())
++              more->put_IsSwipeNavigationEnabled(FALSE);
++            if (auto more = mWebViewCtrlr.try_query<ICoreWebView2Controller4>())
++              more->put_AllowExternalDrop(FALSE);
+ 
+             // this script adds a function IPlugSendMsg that is used to communicate from the WebView to the C++ side
+             mCoreWebView->AddScriptToExecuteOnDocumentCreated(
+@@ -349,15 +391,11 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+               &mDownloadStartingToken);
+             }
+ 
+-            if (!mOpaque)
+-            {
+-              wil::com_ptr<ICoreWebView2Controller2> controller2 = mWebViewCtrlr.query<ICoreWebView2Controller2>();
+-              COREWEBVIEW2_COLOR color;
+-              memset(&color, 0, sizeof(COREWEBVIEW2_COLOR));
+-              controller2->put_DefaultBackgroundColor(color);
+-            }
++            // The page's own background, so that there is no white flash before it appears.
++            if (auto controller2 = mWebViewCtrlr.try_query<ICoreWebView2Controller2>())
++              controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{255, 11, 11, 12});
+ 
+-            mWebViewCtrlr->put_Bounds(mWebViewBounds);
++            mWebViewCtrlr->SetBoundsAndZoomFactor(mWebViewBounds, mZoom);
+             mIWebView->OnWebViewReady();
+             return S_OK;
+           })
+@@ -366,17 +404,26 @@ void* IWebViewImpl::OpenWebView(void* pParent, float,float,float,float,float)
+       return S_OK;
+     }).Get());
+ 
++  if (FAILED(started))
++    ShowMissing();
++
+   return mParentWnd;
+ }
+ 
+ void IWebViewImpl::CloseWebView()
+ {
++  mOpen.reset();
++  mWebViewEnvironment = nullptr;
++  if (mMissing)
++  {
++    DestroyWindow(mMissing);
++    mMissing = NULL;
++  }
+   if (mWebViewCtrlr.get() != nullptr)
+   {
+     mWebViewCtrlr->Close();
+     mWebViewCtrlr = nullptr;
+     mCoreWebView = nullptr;
+-    mWebViewEnvironment = nullptr;
+   }
+ }
+ 
+@@ -491,11 +538,13 @@ void IWebViewImpl::EnableInteraction(bool enable)
+ 
+ void IWebViewImpl::SetWebViewBounds(float x, float y, float w, float h, float scale)
+ {
+-  mWebViewBounds = GetScaledRect(x, y, w, h, GetScaleForHWND(mParentWnd));
++  // The DAW gives sizes in real pixels already. The last number is how far to zoom the page.
++  mWebViewBounds = {static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x + w), static_cast<LONG>(y + h)};
++  mZoom = scale;
+ 
+   if (mWebViewCtrlr)
+   {
+-    mWebViewCtrlr->SetBoundsAndZoomFactor(mWebViewBounds, scale);
++    mWebViewCtrlr->SetBoundsAndZoomFactor(mWebViewBounds, mZoom);
+   }
+ }
+ 

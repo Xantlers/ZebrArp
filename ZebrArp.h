@@ -25,6 +25,12 @@ public:
   void OnIdle() override;
   void OnUIOpen() override;
   bool OnMessage(int msgTag, int ctrlTag, int dataSize, const void* pData) override;
+#ifdef OS_WIN
+  void* OpenWindow(void* pParent) override;
+  void CloseWindow() override;
+  void OnParentWindowResize(int width, int height) override;
+  void SetScreenScale(float scale) override;
+#endif
 
 private:
   static constexpr int kFirstKey = 48; // The lowest key on screen, as a MIDI note.
@@ -33,6 +39,12 @@ private:
     uint8_t hot = 0, sounding = 0, lever = 127, wheel = 0; // sounding is the MIDI note plus one, or 0 for none.
     uint8_t notes[16] = {};
   };
+
+#ifdef OS_WIN
+  void Fit(double scale, HMONITOR screen);
+  HWND mWindow = nullptr;
+  double mZoom = 1;
+#endif
 
   void SetPanel();
   void Handle(const iplug::IMidiMsg& msg);
