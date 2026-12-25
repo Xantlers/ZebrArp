@@ -10,6 +10,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include <windows.h>
+#include <dbghelp.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -22,6 +23,20 @@ using std::max; using std::min;
 using namespace Steinberg; using namespace Steinberg::Vst;
 
 int bad = 0; void check(bool ok, const std::string& what) { printf("%s  %s\n", ok ? "pass" : "FAIL", what.c_str()); fflush(stdout); bad += !ok; }
+
+// Says where a crash was.
+LONG WINAPI crashed(EXCEPTION_POINTERS* e)
+{
+  printf("FAIL  crashed with %08lx\n", e->ExceptionRecord->ExceptionCode); const HANDLE me = GetCurrentProcess(); SymInitialize(me, nullptr, TRUE);
+  CONTEXT c = *e->ContextRecord; STACKFRAME64 f = {}; f.AddrPC.Offset = c.Rip; f.AddrFrame.Offset = c.Rbp; f.AddrStack.Offset = c.Rsp; f.AddrPC.Mode = f.AddrFrame.Mode = f.AddrStack.Mode = AddrModeFlat;
+  for (int i = 0; i < 24 && StackWalk64(IMAGE_FILE_MACHINE_AMD64, me, GetCurrentThread(), &f, &c, nullptr, SymFunctionTableAccess64, SymGetModuleBase64, nullptr) && f.AddrPC.Offset; i++)
+  {
+    char room[sizeof(SYMBOL_INFO) + 256] = {}, file[MAX_PATH] = "?"; auto* name = reinterpret_cast<SYMBOL_INFO*>(room); name->SizeOfStruct = sizeof(SYMBOL_INFO); name->MaxNameLen = 255; DWORD64 past = 0;
+    const DWORD64 base = SymGetModuleBase64(me, f.AddrPC.Offset); if (base) GetModuleFileNameA(HMODULE(base), file, MAX_PATH); SymFromAddr(me, f.AddrPC.Offset, &past, name);
+    printf("  %s + %llx  %s\n", strrchr(file, '\\') ? strrchr(file, '\\') + 1 : file, f.AddrPC.Offset - base, name->Name);
+  }
+  fflush(stdout); TerminateProcess(me, 1); return EXCEPTION_EXECUTE_HANDLER;
+}
 
 struct Handler : IComponentHandler
 {
@@ -83,6 +98,7 @@ void click(double x, double y)
 
 int main(int, char** argv)
 {
+  setvbuf(stdout, nullptr, _IONBF, 0); SetUnhandledExceptionFilter(crashed);
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr);
   ULONG_PTR gdi; Gdiplus::GdiplusStartupInput start; Gdiplus::GdiplusStartup(&gdi, &start, nullptr);
   const std::string shots = std::string(argv[2]) + "/";
