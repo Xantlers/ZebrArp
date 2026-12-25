@@ -2,9 +2,9 @@
 
 A drone synth with zebra stripes, an arpeggiator and a chorus, for Ableton Live and other music software. You can also [play it on the web](https://tooth.horse/zebrarp/).
 
-**[Download for Windows](https://github.com/Xantlers/ZebrArp/releases/download/v0.1.1-alpha/ZebrArp-windows.zip)** (VST3). How to install it is in [INSTALL-windows.md](INSTALL-windows.md).
+**[Download for Windows](https://tooth.horse/zebrarp/ZebrArp-windows.zip)** (VST3). How to install it is in [INSTALL-windows.md](INSTALL-windows.md).
 
-**[Download for Mac](https://github.com/Xantlers/ZebrArp/releases/download/v0.1.1-alpha/ZebrArp-mac.zip)** (VST3 and Audio Unit). How to install it is in [INSTALL.md](INSTALL.md).
+**[Download for Mac](https://tooth.horse/zebrarp/ZebrArp-mac.zip)** (VST3 and Audio Unit). How to install it is in [INSTALL.md](INSTALL.md).
 
 No GitHub account needed.
 
