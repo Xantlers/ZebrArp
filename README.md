@@ -20,7 +20,7 @@ It is made with [iPlug2](https://github.com/iPlug2/iPlug2). VST is a trademark o
 - `ZebrArp.cpp` joins the sound, the DAW and the page.
 - `resources/web/index.html` is made from the website's page. Don't edit it: run `python3 tools/make-page.py <website's zebrarp/index.html>`.
 
-Pushing a version tag, such as `v0.1.0-alpha`, or running "Release" from the Actions tab builds both downloads and puts them on the Releases page. Pushing any branch other than `main` builds and tests the Windows version, and keeps its screenshots with the run.
+Pushing a version tag, such as `v0.1.0-alpha`, or running "Release" from the Actions tab builds both downloads and puts them in a draft on the Releases page, to look over and publish. Pushing any branch other than `main` builds and tests the Windows version, and keeps its screenshots with the run.
 
 Tests, on Linux or a Mac:
 
