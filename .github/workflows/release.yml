@@ -1,5 +1,5 @@
-# Builds the Mac download and puts it on the Releases page. It runs when a version tag, such as v0.1.0-alpha, is pushed,
-# or from the Actions tab, where you type the version and it makes the tag.
+# Builds the Mac and Windows downloads and puts them on the Releases page. It runs when a version tag, such as v0.1.0-alpha,
+# is pushed, or from the Actions tab, where you type the version and it makes the tag.
 name: Release
 on:
   push:
@@ -10,16 +10,40 @@ on:
         description: Version, such as v0.1.0-alpha
         required: true
 permissions:
-  contents: write
+  contents: read
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
 jobs:
   mac:
     runs-on: macos-15
-    env:
-      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - run: ./build-mac.sh check
       - run: ./package-mac.sh "$VERSION"
-      - run: gh release create "$VERSION" ZebrArp-mac.zip --target "$GITHUB_SHA" --title "ZebrArp ${VERSION#v}" --notes-file INSTALL.md
+      - uses: actions/upload-artifact@v4
+        with: {name: mac, path: ZebrArp-mac.zip, if-no-files-found: error}
+  windows:
+    runs-on: windows-2022
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force" || true
+      - run: ./build-windows.sh check
+      - run: ./package-windows.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: ZebrArp-windows.zip, if-no-files-found: error}
+  # Nothing is published unless both were built and passed their tests.
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - run: |
+          (echo "## Mac"; echo; cat INSTALL.md; echo; echo "## Windows"; echo; cat INSTALL-windows.md) > notes.md
+          gh release create "$VERSION" ZebrArp-mac.zip ZebrArp-windows.zip --target "$GITHUB_SHA" --title "ZebrArp ${VERSION#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

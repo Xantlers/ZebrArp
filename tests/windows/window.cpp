@@ -117,7 +117,7 @@ int main(int, char** argv)
   click(288, 640); wait(4000); wait(6000); check(wait(300) < .01, "clicking the key again stops it");
   Event note = {}; note.type = Event::kNoteOnEvent; note.noteOn.pitch = 52; note.noteOn.velocity = .8f; note.noteOn.noteId = -1; events.addEvent(note);
   check(wait(1500) > .02, "a note from the DAW sounds"); shoot(shots + "midi.png");
-  ViewRect small(0, 0, r.getWidth() / 2, r.getHeight()); Frame::size(small.getWidth(), small.getHeight()); view->onSize(&small); wait(1000); shoot(shots + "narrow.png");
+  ViewRect thin(0, 0, r.getWidth() / 2, r.getHeight()); Frame::size(thin.getWidth(), thin.getHeight()); view->onSize(&thin); wait(1000); shoot(shots + "narrow.png");
   close(); wait(300); check(true, "it closes");
   check(open(false), "it opens again, from a DAW that doesn't say the scale"); wait(3000); shoot(shots + "again.png"); close();
   open(true); close(); open(true); wait(30); close(); wait(3000); check(true, "closing before the browser has started is safe");
